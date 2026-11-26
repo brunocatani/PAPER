@@ -57,7 +57,7 @@ Tests live in `build-fast` but outside the default build. Every test target name
 - Plugin: `Data/F4SE/Plugins/PAPER.dll`, registered with F4SE and with ROCK as `PAPER`. Log: `PAPER.log` in `Documents/My Games/Fallout4VR/F4SE/`.
 - Settings: `PAPER.toml` in `Documents/My Games/Fallout4VR/Mods_Config/PAPER/`. Runtime code resolves the Documents known folder.
 - Settings page: `Data/ModsConfigFO4/Config/PAPER/spec.json`, read by Mods Config FO4 VR; nothing reads it without that mod.
-- Co-save: unique ID `PAPR`, record `BOLT` version 1, written by `src/reload_control/ManualBolt.cpp`: the loaded rounds and chamber of each gun it tracks, by weapon, owner and ExtraUniqueID. A layout change needs a new record version.
+- Co-save: unique ID `PAPR`, record `BOLT` version 2, written by `src/reload_control/ManualBolt.cpp`: the loaded rounds and chamber of each gun it tracks, by weapon, owner and ExtraUniqueID, the weapon and owner saved by plugin and local ID (RPS Framework's `RPS/Runtime/SavedForm.h`) so light plugins and load-order changes survive a load; version 1 (raw form IDs) is still read. A layout change needs a new record version.
 
 ## What PAPER does not own
 

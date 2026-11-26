@@ -14,6 +14,10 @@
 
 #include <F4SE/API.h>
 #include <F4SE/Interfaces.h>
+#include <RE/Bethesda/TESDataHandler.h>
+#include <RE/Bethesda/TESFile.h>
+#include <RE/Bethesda/TESForms.h>
+#include <RPS/Runtime/SavedForm.h>
 
 #include <Windows.h>
 #include <RPS/Runtime/HookChain.h>
@@ -73,7 +77,7 @@ namespace paper::manual_bolt
 
         // Fallout4.esm, the hunting rifle's own bolt: WPNRifleHuntingAReloadBoltOpen, -BoltClose.
 
-        // Version 1 layout; a change needs a new version.
+        // In memory, and the version 1 layout, still read.
         struct SavedItem
         {
             std::uint32_t weapon{ 0 };
@@ -85,7 +89,15 @@ namespace paper::manual_bolt
         static_assert(sizeof(SavedItem) == 20);
         constexpr std::uint32_t kSerializationId = 0x50415052;  // 'PAPR'
         constexpr std::uint32_t kRecordType = 0x424F4C54;  // 'BOLT'
-        constexpr std::uint32_t kRecordVersion = 1;
+        // Version 2: a u32 count, then per item the weapon and owner as saved
+        // forms (plugin and local ID), then unique, loaded and chamber (u32
+        // each). Version 1 stored SavedItem raw, resolved through F4SE.
+        constexpr std::uint32_t kRecordVersion = 2;
+        constexpr std::uint32_t kRecordVersionRawIds = 1;
+        // Items dropped on a load are named one by one up to this many.
+        constexpr std::size_t kDroppedItemLogLines = 8;
+        namespace saved_forms = RPS::Runtime::SavedForms;
+        using FormDirectory = saved_forms::EngineFormDirectory<RE::TESDataHandler, RE::TESForm>;
 
         std::mutex s_savedMutex;
         std::vector<SavedItem> s_saved;
@@ -1281,15 +1293,127 @@ namespace paper::manual_bolt
         {
             guarded("PAPER: saving kept rounds failed\n", [&] {
                 std::scoped_lock lock(s_savedMutex);
-                if (!s_saved.empty() &&
-                    !serialization->WriteRecord(
-                        kRecordType,
-                        kRecordVersion,
-                        s_saved.data(),
-                        static_cast<std::uint32_t>(s_saved.size() * sizeof(SavedItem)))) {
-                    PAPER_LOG_WARN(Reload, "CHAMBER kept rounds not written: the co-save refused the record");
+                if (s_saved.empty()) {
+                    return;
                 }
+                auto* handler = RE::TESDataHandler::GetSingleton();
+                if (!handler) {
+                    PAPER_LOG_WARN(Reload, "CHAMBER kept rounds not written: no data handler");
+                    return;
+                }
+                const FormDirectory directory{ *handler };
+                struct Entry
+                {
+                    saved_forms::SavedForm weapon;
+                    saved_forms::SavedForm owner;
+                    const SavedItem* item;
+                };
+                std::vector<Entry> entries;
+                entries.reserve(s_saved.size());
+                for (const auto& item : s_saved) {
+                    auto weapon = saved_forms::save(item.weapon, directory);
+                    auto owner = saved_forms::save(item.owner, directory);
+                    if (!weapon || !owner) {
+                        PAPER_LOG_WARN(Reload, "CHAMBER kept rounds of weapon={:08X} owner={:08X} not saved: no loaded plugin owns the form",
+                            item.weapon, item.owner);
+                        continue;
+                    }
+                    entries.push_back({ std::move(*weapon), std::move(*owner), &item });
+                }
+                const auto write = [&](const void* data, const std::uint32_t bytes) {
+                    return serialization->WriteRecordData(data, bytes);
+                };
+                const auto count = static_cast<std::uint32_t>(entries.size());
+                bool written = serialization->OpenRecord(kRecordType, kRecordVersion) && serialization->WriteRecordData(count);
+                for (std::size_t i = 0; written && i < entries.size(); ++i) {
+                    const auto& entry = entries[i];
+                    written = saved_forms::write(entry.weapon, write) && saved_forms::write(entry.owner, write) &&
+                              serialization->WriteRecordData(entry.item->unique) &&
+                              serialization->WriteRecordData(entry.item->loaded) &&
+                              serialization->WriteRecordData(entry.item->chamber);
+                }
+                if (!written) {
+                    PAPER_LOG_WARN(Reload, "CHAMBER kept rounds not written: the co-save refused the record");
+                    return;
+                }
+                PAPER_LOG_INFO(Reload, "CHAMBER kept rounds written version={} items={}", kRecordVersion, count);
             });
+        }
+
+        // Version 1: raw SavedItems, their forms resolved through F4SE as before.
+        [[nodiscard]] bool readRawItems(const F4SE::SerializationInterface* serialization, const std::uint32_t length,
+            std::vector<SavedItem>& kept)
+        {
+            if (length % sizeof(SavedItem) != 0) {
+                PAPER_LOG_WARN(Reload, "CHAMBER kept rounds unreadable version={} length={}", kRecordVersionRawIds, length);
+                return false;
+            }
+            std::vector<SavedItem> items(length / sizeof(SavedItem));
+            if (serialization->ReadRecordData(items.data(), length) != length) {
+                PAPER_LOG_WARN(Reload, "CHAMBER kept rounds cut short length={}", length);
+                return false;
+            }
+            for (auto item : items) {
+                // A form of a plugin no longer loaded resolves to nothing.
+                const auto weapon = serialization->ResolveFormID(item.weapon);
+                const auto owner = serialization->ResolveFormID(item.owner);
+                if (weapon && *weapon && owner && *owner) {
+                    item.weapon = *weapon;
+                    item.owner = *owner;
+                    kept.push_back(item);
+                }
+            }
+            return true;
+        }
+
+        // Version 2. A short or malformed record is dropped whole, as version 1's was.
+        [[nodiscard]] bool readSavedItems(const F4SE::SerializationInterface* serialization, std::uint32_t length,
+            std::vector<SavedItem>& kept)
+        {
+            auto* handler = RE::TESDataHandler::GetSingleton();
+            std::uint32_t count = 0;
+            if (!handler || length < sizeof(count) || serialization->ReadRecordData(count) != sizeof(count) ||
+                count > kMaxSavedItems) {
+                PAPER_LOG_WARN(Reload, "CHAMBER kept rounds unreadable version={} length={}", kRecordVersion, length);
+                return false;
+            }
+            length -= sizeof(count);
+            const FormDirectory directory{ *handler };
+            const auto read = [&](void* data, const std::uint32_t bytes) { return serialization->ReadRecordData(data, bytes); };
+            const auto readU32 = [&](std::uint32_t& value) {
+                if (length < sizeof(value) || serialization->ReadRecordData(value) != sizeof(value)) {
+                    return false;
+                }
+                length -= sizeof(value);
+                return true;
+            };
+            std::size_t dropped = 0;
+            for (std::uint32_t i = 0; i < count; ++i) {
+                const auto weapon = saved_forms::read(read, length);
+                const auto owner = weapon ? saved_forms::read(read, length) : std::nullopt;
+                SavedItem item{};
+                if (!owner || !readU32(item.unique) || !readU32(item.loaded) || !readU32(item.chamber)) {
+                    PAPER_LOG_WARN(Reload, "CHAMBER kept rounds cut short at item {} of {}", i, count);
+                    return false;
+                }
+                const auto resolvedWeapon = saved_forms::resolve(*weapon, directory);
+                const auto resolvedOwner = saved_forms::resolve(*owner, directory);
+                if (!resolvedWeapon || !resolvedOwner) {
+                    if (dropped++ < kDroppedItemLogLines) {
+                        const auto& lost = resolvedWeapon ? *owner : *weapon;
+                        PAPER_LOG_INFO(Reload, "CHAMBER kept rounds dropped: {} {:06X} {}", lost.file, lost.id,
+                            saved_forms::statusName((resolvedWeapon ? resolvedOwner : resolvedWeapon).status));
+                    }
+                    continue;
+                }
+                item.weapon = resolvedWeapon.formID;
+                item.owner = resolvedOwner.formID;
+                kept.push_back(item);
+            }
+            if (dropped > kDroppedItemLogLines) {
+                PAPER_LOG_INFO(Reload, "CHAMBER kept rounds dropped {} items in all", dropped);
+            }
+            return true;
         }
 
         void onRevert(const F4SE::SerializationInterface*)
@@ -1311,27 +1435,18 @@ namespace paper::manual_bolt
                     if (type != kRecordType) {
                         continue;
                     }
-                    if (version != kRecordVersion || length % sizeof(SavedItem) != 0) {
+                    if (version != kRecordVersion && version != kRecordVersionRawIds) {
                         PAPER_LOG_WARN(Reload, "CHAMBER kept rounds unreadable version={} length={}", version, length);
                         continue;
                     }
-                    std::vector<SavedItem> items(length / sizeof(SavedItem));
-                    if (serialization->ReadRecordData(items.data(), length) != length) {
-                        PAPER_LOG_WARN(Reload, "CHAMBER kept rounds cut short length={}", length);
+                    std::vector<SavedItem> kept;
+                    if (!(version == kRecordVersion ? readSavedItems(serialization, length, kept) :
+                                                      readRawItems(serialization, length, kept))) {
                         continue;
                     }
+                    PAPER_LOG_INFO(Reload, "CHAMBER kept rounds read version={} items={}", version, kept.size());
                     std::scoped_lock lock(s_savedMutex);
-                    s_saved.clear();
-                    for (auto item : items) {
-                        // A form of a plugin no longer loaded resolves to nothing.
-                        const auto weapon = serialization->ResolveFormID(item.weapon);
-                        const auto owner = serialization->ResolveFormID(item.owner);
-                        if (weapon && *weapon && owner && *owner) {
-                            item.weapon = *weapon;
-                            item.owner = *owner;
-                            s_saved.push_back(item);
-                        }
-                    }
+                    s_saved = std::move(kept);
                     s_savedGeneration.fetch_add(1, std::memory_order_acq_rel);
                 }
             });
