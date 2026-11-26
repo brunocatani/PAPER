@@ -33,34 +33,6 @@
           "action": { "type": "OpenURL", "url": "https://github.com/brunocatani/PAPER#readme" }
         }
       ]
-    },
-    { "type": "spacer" },
-    {
-      "type": "section",
-      "text": "Logging",
-      "isCollapsible": true,
-      "collapsed": true,
-      "content": [
-        {
-          "type": "dropdown",
-          "valueType": "int",
-          "text": "Log Level",
-          "help": "How much PAPER writes to PAPER.log in Documents\\My Games\\Fallout4VR\\F4SE. This does not turn on debug drawing.",
-          "default": 2,
-          "valueOptions": {
-            "options": [
-              { "value": 0, "text": "Trace", "help": "Writes much more than Info." },
-              { "value": 1, "text": "Debug", "help": "Writes more than Info." },
-              { "value": 2, "text": "Info", "help": "For normal play: startup, hook checks and reload diagnostics." },
-              { "value": 3, "text": "Warning" },
-              { "value": 4, "text": "Error" },
-              { "value": 5, "text": "Critical" },
-              { "value": 6, "text": "Off", "help": "No log." }
-            ]
-          },
-          "storage": { "path": ["Main", "LogLevel"] }
-        }
-      ]
     }
   ],
   "pages": [
@@ -146,9 +118,28 @@
       ]
     },
     {
-      "pageDisplayName": "Debug Drawing",
-      "help": "Diagnostic drawing of PAPER's animation targets through RPS UI Framework. Off for normal play.",
+      "pageDisplayName": "Developer",
+      "help": "PAPER's developer options: its log level, and diagnostic drawing of its animation targets through RPS UI Framework.",
       "content": [
+        {
+          "type": "dropdown",
+          "valueType": "int",
+          "text": "Log Level",
+          "help": "How much PAPER writes to PAPER.log in Documents\\My Games\\Fallout4VR\\F4SE. This does not turn on debug drawing.",
+          "default": 2,
+          "valueOptions": {
+            "options": [
+              { "value": 0, "text": "Trace", "help": "Writes much more than Info." },
+              { "value": 1, "text": "Debug", "help": "Writes more than Info." },
+              { "value": 2, "text": "Info", "help": "For normal play: startup, hook checks and reload diagnostics." },
+              { "value": 3, "text": "Warning" },
+              { "value": 4, "text": "Error" },
+              { "value": 5, "text": "Critical" },
+              { "value": 6, "text": "Off", "help": "No log." }
+            ]
+          },
+          "storage": { "path": ["Main", "LogLevel"] }
+        },
         {
           "type": "switcher",
           "valueType": "bool",

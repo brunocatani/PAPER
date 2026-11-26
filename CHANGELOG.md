@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- PAPER's Developer page in Mods Config FO4 VR holds its log level and debug drawing; it was the Debug Drawing page, with the log level on the front page.
+
 ## 2.0.2
 
 ### Requirements

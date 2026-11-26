@@ -74,7 +74,7 @@ My Games/Fallout4VR/Mods_Config/PAPER/PAPER.toml
 
 PAPER creates the file from its compiled defaults when it is missing, and at every start adds options a new version brings, with their defaults. Each option has its help above it as `##` lines, which PAPER rewrites; your own notes on single-`#` lines above an option stay with it. An option PAPER no longer reads moves to a commented block at the end of the file. A value of the wrong type is logged with its line and that option keeps its last value. The file reloads while the game runs.
 
-In game, open Mods Config FO4 VR and pick **PAPER**: its pages (Reload, Bolt Appreciation, Debug Drawing, and Log Level on the front page) edit `PAPER.toml`. Each change shows in the game as you make it; Save writes the file, and Discard or closing the menu without saving puts the saved values back.
+In game, open Mods Config FO4 VR and pick **PAPER**: its pages (Reload, Bolt Appreciation, and Developer with the log level and debug drawing) edit `PAPER.toml`. Each change shows in the game as you make it; Save writes the file, and Discard or closing the menu without saving puts the saved values back.
 
 Upgrading from a PAPER that used `PAPER.ini`: the first start carries every option you changed into `PAPER.toml` and deletes `PAPER.ini` once `PAPER.toml` is written and read back. Nothing to do by hand.
 
