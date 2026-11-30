@@ -59,7 +59,7 @@ Install the archive from [Nexus Mods](https://www.nexusmods.com/fallout4/mods/10
 - **Virtual Reloads** is incompatible, as listed on the [Nexus page](https://www.nexusmods.com/fallout4/mods/108883).
 - **Tactical Reload** - PAPER coordinates with it when `TacticalReload.esm` is loaded.
 - **Merged Root Behavior** - when the merged behavior graph has no reserve reload animation for the equipped weapon, PAPER plays that graph's normal reload instead, with the game's own timing and ammo count.
-- **Weapons with a FRIK weapon offset** - when ROCK seats a weapon from your FRIK weapon offset, PAPER leaves its reloads and cycles to the game.
+- **Weapons with a FRIK weapon offset** - when ROCK seats a weapon from your FRIK weapon offset, PAPER leaves its reloads and cycles to the game. With ROCK's **ROCK Hand Pose With FRIK Offsets** on, the offset only sizes and places the weapon, your hands keep ROCK's pose, and PAPER animates those weapons as usual.
 - **Dual wielding and a weapon in the left firing hand** - PAPER leaves the hands to the game's own reload and cycle; the bolt hold-open and the round in the chamber still work in either hand.
 - **Mods built against PAPER's pre-2.0 API** (`PAPERApi.h`) are refused and named in `PAPER.log`; the game keeps running without their PAPER features. Update or remove them; they work again once rebuilt against the headers in [include/PAPER/](include/PAPER/).
 - **An older ROCK**: PAPER needs the ROCK it was built for. With another one PAPER names the mismatch in `PAPER.log` and stays idle. An RPS UI Framework older than PAPER supports leaves PAPER's diagnostic drawing off.

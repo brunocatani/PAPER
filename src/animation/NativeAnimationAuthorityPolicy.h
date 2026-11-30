@@ -201,8 +201,10 @@ namespace paper::native_animation_authority_policy
         bool weaponPresent{ false };
         bool weaponIdentityCoherent{ false };
         bool akimboActive{ false };
-        // ROCK seats and scales the weapon from the player's FRIK offset file;
-        // PAPER's animation is authored for ROCK's own grip and does not fit.
+        // ROCK's UserWeaponOffset: a FRIK weapon offset sets the weapon's hand
+        // pose; PAPER's animation is authored for ROCK's own grip and does not
+        // fit. An offset that only scales and places the weapon under ROCK's
+        // hand pose is not reported, and the animation plays on it.
         bool userWeaponOffset{ false };
     };
 
