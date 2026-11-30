@@ -2,19 +2,13 @@
 
 ## Unreleased
 
-### Changed
-
-- PAPER's Developer page in Mods Config FO4 VR holds its log level and debug drawing; it was the Debug Drawing page, with the log level on the front page.
-
-## 2.0.2
-
 ### Requirements
 
 - PAPER needs ROCK 1.0.4 or newer. With an older ROCK it stays idle and names the mismatch in `PAPER.log`.
 
 ### Changed
 
-- **PAPER's settings move to Mods Config FO4 VR.** PAPER's page there edits `PAPER.toml`, and each change shows in the game as you make it, before you save; Discard, or closing the menu without saving, puts the saved values back. RPS UI Framework's settings menu (RobCo PALM's Config) no longer has a PAPER page. Without Mods Config FO4 VR, edit `PAPER.toml` by hand as before; it still reloads while the game runs.
+- **PAPER's settings move to Mods Config FO4 VR.** PAPER's page there edits `PAPER.toml`, and each change shows in the game as you make it, before you save; Discard, or closing the menu without saving, puts the saved values back. Its Developer page holds the log level and debug drawing. RPS UI Framework's settings menu (RobCo PALM's Config) no longer has a PAPER page. Without Mods Config FO4 VR, edit `PAPER.toml` by hand as before; it still reloads while the game runs.
 
 ### Fixed
 
